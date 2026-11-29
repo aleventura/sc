@@ -282,7 +282,12 @@
   .pl-row .btn.nav{flex:0 0 64px;font-size:16px}
   .pl-row .btn.pl-play{background:var(--acc);border-color:var(--acc);color:var(--on-acc);
     font-size:18px;font-weight:700;padding:14px 6px}
-  .pl-row .btn.mark{padding:22px 6px;font-size:22px}
+  .pl-row .btn.mark{padding:10px 6px;font-size:20px}
+  /* v26-d: +15/+30 más bajos en el player */
+  .pl-row .btn.seek{padding:9px 8px;font-size:17px}
+  .pl-full-orig{font-size:15px;color:var(--fg)}
+  .pl-full-orig:empty{display:none}
+  .pl-orig{display:inline-block;background:var(--btn);border:1px solid var(--border);border-radius:6px;padding:3px 8px}
 
   /* Los iframes de SoundCloud quedan ocultos pero presentes:
      display:none haría que iOS suspenda el audio. */
@@ -389,6 +394,11 @@
   .sv-pend-link{cursor:pointer;text-decoration:underline;text-underline-offset:2px}
   .sv-pend-link:active{opacity:.6}
   .sv-g2{color:var(--acc);font-weight:700;background:var(--t-acc);border-radius:6px;padding:1px 6px}
+  /* v26-e: aviso breve al marcar ❤❤ */
+  #toast{position:fixed;left:50%;bottom:calc(var(--player-h,64px) + 24px);transform:translate(-50%,20px);max-width:90vw;
+    background:#2a1220;color:#fff;border:1px solid #e0457b;border-radius:12px;padding:12px 16px;font-size:16px;line-height:1.3;
+    box-shadow:0 6px 24px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:9999;text-align:center}
+  #toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
 </head>
 <body>
@@ -475,6 +485,7 @@
     <div class="pl-full-body">
       <div class="pl-full-title" id="plFullTitle"></div>
       <div class="pl-full-who" id="plFullWho"></div>
+      <div class="pl-full-orig" id="plFullOrig"></div>
       <div class="pl-full-stats" id="plFullStats"></div>
       <div class="pl-bar"><div class="pl-bar-fill" id="plBarFill"></div></div>
       <div class="pl-times"><span id="plCur">0:00</span><span id="plDur">0:00</span></div>
@@ -515,7 +526,7 @@ const LS_QUEUE = 'sc_queue_v1';
 // Modo producción: carga tracks.json real y sincroniza con Google Sheet.
 // Versión del build. Subila cada vez que publiques para confirmar que
 // GitHub Pages ya sirve la última (se muestra arriba a la derecha).
-const APP_VERSION = 'v26-c';
+const APP_VERSION = 'v26-e';
 const DEV_MODE = false;
 const DEV_TRACKS = [
   {id:"davo--track1",u:"https://soundcloud.com/maccabihouse/daft-punk-hbfs-rafael-maccabi-edit",t:"Daft Punk - HBFS (Rafael Maccabi Edit)",a:"Maccabi House",d:"2026-06-15",r:3421,c:187,l:12450,g:"Indie Dance",dur:6.4,dl:"hypeddit",dlu:"https://hypeddit.com/example",cta:"davo",tipo:"REP",src:"Mis seguidos",added:"2026-07-12"},
@@ -555,9 +566,50 @@ function isRemixCrit(c){
   if (_rtArr !== TRACKS || _rtN !== TRACKS.length) { _rtSet = new Set(TRACKS.filter(t => t.rt && t.crit).map(t => t.crit)); _rtN = TRACKS.length; _rtArr = TRACKS; }
   return _rtSet.has(c);
 }
+// v26-e: ❤❤ = pedir a Claude TODOS los tracks del creador. Claude los agrega con crit "❤❤ <Creador>" y g2a:1;
+// los creadores ya procesados (aunque no hayan dado resultados) vienen en tracks.json → g2done.
+const CRIT_G2A = '__g2a__';
+const G2_PREFIX = '❤❤ ';
+let G2DONE = new Set();
+const normName = s => (s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+// Creador del track a partir del título: remixer si es remix/edit/bootleg…; si no, el artista antes de " - "; si no, la cuenta.
+// Claude lee los pendientes desde la propia app (g2Pendientes() tras pullState), así la lógica vive solo aquí.
+function creatorOf(t){
+  let x = (t.t || '').replace(/^\s*[\[(*]?\s*free\s*(download|dl)\s*[\])*]?\s*[:|\-–]?\s*/i, '').trim();
+  const VER = /^(.+?)\s+(remix|rmx|edit|bootleg|afroboot|boot|rework|re-?edit|flip|vip|refix|mashup|remake|version)\b/i;
+  const GENERIC = /^(original|extended|radio|club|extended club|short|vocal|dub|instrumental|free|official|clean|explicit|afro|deep|tech|house|melodic|the|my)$/i;
+  const parts = [...x.matchAll(/[(\[]([^()\[\]]+)[)\]]/g)].map(m => m[1]);
+  const dash = x.split(/\s+[-–—]\s+/);
+  if (dash.length > 1) parts.push(dash[dash.length - 1]);
+  for (const p of parts) {
+    const m = p.trim().match(VER);
+    if (m && !GENERIC.test(m[1].trim()) && !/\bfree\b|download/i.test(m[1])) return m[1].replace(/^(the|a)\s+/i, '').replace(/['’]s$/i, '').trim();
+  }
+  if (dash.length > 1) return dash[0].replace(/\s*\(?\b(feat|ft)\.?\s.*$/i, '').trim();
+  return t.a || t.cta || '';
+}
+function isG2Crit(c){ return !!c && c.startsWith(G2_PREFIX); }
+// Creadores con ❤❤ (ahora o alguna vez en este dispositivo) que Claude aún no procesó
+function g2Pendientes(){
+  const out = new Map();
+  TRACKS.forEach(t => {
+    if (getState(t.id) !== 'g2' && !everG2.has(t.id)) return;
+    const c = creatorOf(t); if (!c) return;
+    const k = normName(c); if (!k || G2DONE.has(k) || out.has(k)) return;
+    out.set(k, c);
+  });
+  return [...out.values()].sort((a, b) => a.localeCompare(b, 'es'));
+}
+function showToast(msg){
+  let el = document.getElementById('toast');
+  if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); }
+  el.textContent = msg; el.classList.add('on');
+  clearTimeout(showToast._t); showToast._t = setTimeout(() => el.classList.remove('on'), 3800);
+}
 function critMatch(t){
   if (!filterCrit) return true;
   if (filterCrit === CRIT_REMIXES) return isRemixCrit(t.crit);
+  if (filterCrit === CRIT_G2A) return isG2Crit(t.crit);
   return (t.crit || '') === filterCrit;
 }
 let filterArtist = null;   // artista (t.a); sin dropdown, se setea desde Stats
@@ -847,7 +899,12 @@ function setState(id, s){
   save();
 
   // Memoria de ❤❤ (v24-u): al marcar ❤❤ se recuerda; solo se olvida si lo quitas explícitamente.
-  if (newState === 'g2') { everG2.add(id); saveEverG2(); }
+  if (newState === 'g2') {
+    everG2.add(id); saveEverG2();
+    const tt = TRACKS.find(x => x.id === id), cr = tt && creatorOf(tt);
+    if (cr) showToast(G2DONE.has(normName(cr)) ? '❤❤ ' + cr + ': sus tracks ya están en 🔎 ❤❤ ' + cr
+      : '❤❤ Pendiente para Claude: todos los tracks de ' + cr);
+  }
   else if (prev === 'g2' && newState === undefined) { everG2.delete(id); saveEverG2(); }
 
   // La reproducción NO se corta al marcar: el widget es persistente.
@@ -1569,9 +1626,13 @@ function updatePlayerUI(){
     // Subido por el artista; si vino de una busqueda, se marca con lupa
     _whoHTML = _artBadge + '<span class="name artist-up">' + esc(_wr.a || _wr.cta) + '</span>'
       + (t.tipo === 'UP' ? '<span class="badge tipo-up">UP</span>' : '')
-      + (_wr.foundVia ? '<span class="badge crit">🔎 ' + esc(_wr.foundVia) + '</span>' : '');
+      + ((_wr.foundVia && !t.crit) ? '<span class="badge crit">🔎 ' + esc(_wr.foundVia) + '</span>' : '');
   }
-  document.getElementById('plFullWho').innerHTML = _whoHTML + dl;
+  // v26-d: sin enlace de descarga en el player; se muestra el origen (búsqueda 🔎 o scan 📥)
+  const _orig = t.crit ? '<span class="pl-orig">🔎 ' + esc(t.crit) + '</span>'
+    : (t.src ? '<span class="pl-orig">📥 ' + esc(t.src) + '</span>' : '');
+  document.getElementById('plFullWho').innerHTML = _whoHTML;
+  document.getElementById('plFullOrig').innerHTML = _orig;
   document.getElementById('plFullStats').innerHTML =
     (t.bpm ? '<span class="bpm" title="BPM (medido)">♩ ' + t.bpm + ' BPM</span>' : '') +
     '<span title="Movimiento: (likes + reposts + comentarios) por día">🔥 ' + fmtMov(movOf(t)) + '/día</span>' +
@@ -1980,7 +2041,7 @@ function populateCritDropdown(){
   });
   // v25-o: la búsqueda filtrada se mantiene aunque ya no tenga tracks en esta vista
   // (antes, al marcar el último nuevo de una búsqueda, el filtro se borraba y ❤ mostraba todo).
-  if (filterCrit && filterCrit !== CRIT_REMIXES) critSet.add(filterCrit);
+  if (filterCrit && filterCrit !== CRIT_REMIXES && filterCrit !== CRIT_G2A) critSet.add(filterCrit);
   const crits = [...critSet].sort((a, b) => a.localeCompare(b, 'es'));
 
   const select = document.getElementById('selectCrit');
@@ -1991,13 +2052,22 @@ function populateCritDropdown(){
   const remixOpt = (remixCrits.length || filterCrit === CRIT_REMIXES)
     ? '<option value="' + CRIT_REMIXES + '">🎛 Remixes por tema' + (nRemix ? ' (' + nRemix + ')' : '') + '</option>'
     : '';
-  select.innerHTML = '<option value="">🔎 Todas las búsquedas (' + crits.length + ')</option>' + remixOpt +
+  // v26-e: ❤❤ artistas completos (procesados por Claude) + pendientes (solo informativo, no seleccionable)
+  const g2Crits = crits.filter(isG2Crit);
+  const nG2 = g2Crits.reduce((acc, c) => acc + (nuevosPorCrit.get(c) || 0), 0);
+  const g2Opt = (g2Crits.length || filterCrit === CRIT_G2A)
+    ? '<option value="' + CRIT_G2A + '">❤❤ Artistas completos' + (nG2 ? ' (' + nG2 + ')' : '') + '</option>' : '';
+  const pend = g2Pendientes();
+  const pendOpt = pend.length
+    ? '<optgroup label="⏳ ❤❤ pendientes para Claude (' + pend.length + ')">' +
+      pend.map(c => '<option disabled>⏳ ❤❤ ' + esc(c) + '</option>').join('') + '</optgroup>' : '';
+  select.innerHTML = '<option value="">🔎 Todas las búsquedas (' + crits.length + ')</option>' + remixOpt + g2Opt +
     crits.map(a => {
       const n = nuevosPorCrit.get(a) || 0;
       return '<option value="' + esc(a) + '">' + esc(a) + (n ? ' (' + n + ')' : '') + '</option>';
-    }).join('');
+    }).join('') + pendOpt;
 
-  if (current && current !== CRIT_REMIXES && !crits.includes(current)) {
+  if (current && current !== CRIT_REMIXES && current !== CRIT_G2A && !crits.includes(current)) {
     filterCrit = null;
     select.value = '';
   } else {
@@ -2250,12 +2320,13 @@ if (DEV_MODE) {
       const arr = (payload && payload.t) ? payload.t : (Array.isArray(payload) ? payload : []);
       if (!arr.length) throw new Error('vacío');
       FOLLOWING = new Set((payload && payload.following) || []);
+      G2DONE = new Set(((payload && payload.g2done) || []).map(normName));
       return arr;
     })
     .catch(() => {
       // Fallback a la URL de producción
       return loadTracks(TRACKS_URL_FALLBACK)
-        .then(payload => { FOLLOWING = new Set((payload && payload.following) || []); return (payload && payload.t) ? payload.t : (Array.isArray(payload) ? payload : []); });
+        .then(payload => { FOLLOWING = new Set((payload && payload.following) || []); G2DONE = new Set(((payload && payload.g2done) || []).map(normName)); return (payload && payload.t) ? payload.t : (Array.isArray(payload) ? payload : []); });
     })
     .then(arr => {
       TRACKS = arr;
