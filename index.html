@@ -399,6 +399,18 @@
   .sv-empty{padding:30px 16px;text-align:center;color:var(--dim);line-height:1.5}
   .sv-sech{font-size:17px;font-weight:700;color:var(--fg);padding:14px 4px 6px;border-top:1px solid var(--border);margin-top:6px}
   .sv-list > .sv-sech:first-child{border-top:none;margin-top:0}
+  .dv-row{background:var(--card);border:1px solid var(--border);border-radius:10px;
+    padding:10px 12px;margin:0 2px 8px;display:flex;gap:10px;align-items:center}
+  .dv-main{flex:1 1 auto;min-width:0}
+  .dv-t{font-size:16px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+  .dv-a{font-size:14px;color:var(--dim);margin-top:2px}
+  .dv-rate{flex:0 0 auto;font-size:15px}
+  .dv-act{flex:0 0 auto;display:flex;flex-direction:column;gap:6px;align-items:stretch}
+  .dv-link{display:block;text-align:center;background:var(--btn);border:1px solid #a78bfa;color:#a78bfa;
+    border-radius:8px;padding:8px 10px;font-size:15px;font-weight:600;text-decoration:none;white-space:nowrap}
+  .dv-done{background:var(--btn);border:1px solid var(--border);color:var(--fg);border-radius:8px;
+    padding:8px 10px;font-size:15px;cursor:pointer;white-space:nowrap}
+  .dv-done.on{background:var(--ok);border-color:var(--ok);color:var(--on-ok)}
   .sv-pend-link{cursor:pointer;text-decoration:underline;text-underline-offset:2px}
   .sv-pend-link:active{opacity:.6}
   .sv-g2{color:var(--acc);font-weight:700;background:var(--t-acc);border-radius:6px;padding:1px 6px}
@@ -414,6 +426,7 @@
   <div class="header-base" id="headerBase">
     <div class="stats" id="stats">Cargando…</div>
     <span class="app-version" id="appVersion"></span>
+    <button class="theme-toggle" id="dlBtn" aria-label="Descargas" title="Descargar los ❤❤/❤ y marcarlos ⬇">⬇</button>
     <button class="theme-toggle" id="statsBtn" aria-label="Estadísticas" title="Rendimiento por cuenta/artista">📊</button>
     <button class="theme-toggle" id="themeToggle" aria-label="Cambiar tema">☀</button>
     <button class="toggle-filters" id="toggleFilters" aria-label="Ocultar filtros">▲</button>
@@ -468,6 +481,20 @@
   </div>
   <div class="sv-note" id="svNote"></div>
   <div class="sv-list" id="svList"></div>
+</div>
+
+<!-- v26-h: vista Descargas (links de descarga + marcar ⬇ para Rekordbox) -->
+<div class="stats-view" id="dlView" hidden>
+  <div class="stats-head">
+    <button class="sv-back" id="dvBack">← Volver</button>
+    <span class="sv-title">⬇ Descargas</span>
+    <div class="sv-seg" id="dvSeg">
+      <button data-dv="pend" class="active">Por bajar</button>
+      <button data-dv="done">Bajados</button>
+    </div>
+  </div>
+  <div class="sv-note" id="dvNote"></div>
+  <div class="sv-list" id="dvList"></div>
 </div>
 
 <div class="player" id="player">
@@ -533,7 +560,7 @@ const LS_QUEUE = 'sc_queue_v1';
 // Modo producción: carga tracks.json real y sincroniza con Google Sheet.
 // Versión del build. Subila cada vez que publiques para confirmar que
 // GitHub Pages ya sirve la última (se muestra arriba a la derecha).
-const APP_VERSION = 'v26-g';
+const APP_VERSION = 'v26-h';
 const DEV_MODE = false;
 const DEV_TRACKS = [
   {id:"davo--track1",u:"https://soundcloud.com/maccabihouse/daft-punk-hbfs-rafael-maccabi-edit",t:"Daft Punk - HBFS (Rafael Maccabi Edit)",a:"Maccabi House",d:"2026-06-15",r:3421,c:187,l:12450,g:"Indie Dance",dur:6.4,dl:"hypeddit",dlu:"https://hypeddit.com/example",cta:"davo",tipo:"REP",src:"Mis seguidos",added:"2026-07-12"},
@@ -873,11 +900,33 @@ function showSyncError(msg){
 // STATE HELPERS
 // ============================================================
 // Único lugar que conoce el formato guardado. Todo lo demás pide marca o fecha.
-function getState(id){
+// v26-h: ⬇ (descargado para Rekordbox) es independiente de la calificación.
+// Formato: 'g2+dl@ts' = ❤❤ y descargado; 'dl@ts' = solo descargado (sin calificación).
+function _rawBase(id){
   const raw = st[id];
-  if (!raw) return null;
+  if (!raw) return '';
   const i = raw.indexOf('@');
   return i === -1 ? raw : raw.slice(0, i);
+}
+// Calificación (g2|g|p|x), o 'dl' si solo tiene ⬇ sin calificación, o null.
+function getState(id){
+  const b = _rawBase(id);
+  if (!b) return null;
+  return b.split('+')[0] || null;
+}
+function getRating(id){ const r = getState(id); return r === 'dl' ? null : r; }
+function isDl(id){ const b = _rawBase(id); return !!b && b.split('+').includes('dl'); }
+// ¿Calificación r + flag d entran en la vista de estado actual?
+function stateViewMatch(r, d){
+  switch (filterState){
+    case 'nuevos': return !r && !d;
+    case 'g': return r === 'g';
+    case 'p': return r === 'p';
+    case 'g2': return r === 'g2';
+    case 'descargados': return !!d;
+    case 'descartados': return r === 'x';
+    default: return true;
+  }
 }
 
 // Epoch ms en que se puso la marca. 0 = marca vieja, sin fecha registrada.
@@ -891,22 +940,19 @@ function getStateTs(id){
 
 function encodeState(mark, ts){ return mark + '@' + (ts || Date.now()); }
 function setState(id, s){
-  const prev = getState(id);
-  const newState = (prev === s) ? undefined : s;
+  const prev = getRating(id);
+  const wasDl = isDl(id);
+  let r = prev, d = wasDl;
+  if (s === 'dl') d = !wasDl;              // ⬇ se prende/apaga sin tocar el corazón
+  else r = (prev === s) ? null : s;        // tocar la misma calificación la quita (⬇ se mantiene)
+  const newState = (s === 'dl') ? (d ? 'dl' : undefined) : (r || undefined);
 
   // ¿El track va a desaparecer de la vista actual con este cambio?
-  const leavesView = (
-    (filterState === 'nuevos' && newState) ||
-    (filterState === 'g' && newState !== 'g') ||
-    (filterState === 'p' && newState !== 'p') ||
-    (filterState === 'g2' && newState !== 'g2') ||
-    (filterState === 'descargados' && newState !== 'dl') ||
-    (filterState === 'descartados' && newState !== 'x')
-  );
+  const leavesView = stateViewMatch(prev, wasDl) && !stateViewMatch(r, d);
 
   // Aplicar el cambio de estado
-  if (newState === undefined) delete st[id];
-  else st[id] = encodeState(newState);
+  if (!r && !d) delete st[id];
+  else st[id] = encodeState(r ? (r + (d ? '+dl' : '')) : 'dl');
   save();
 
   // Memoria de ❤❤ (v24-u): al marcar ❤❤ se recuerda; solo se olvida si lo quitas explícitamente.
@@ -947,13 +993,7 @@ function cssEscape(str){
 // FILTER + SORT
 // ============================================================
 function passesFilter(t){
-  const s = getState(t.id);
-  if (filterState === 'nuevos' && s) return false;
-  if (filterState === 'g' && s !== 'g') return false;
-  if (filterState === 'p' && s !== 'p') return false;
-  if (filterState === 'g2' && s !== 'g2') return false;
-  if (filterState === 'descargados' && s !== 'dl') return false;
-  if (filterState === 'descartados' && s !== 'x') return false;
+  if (!stateViewMatch(getRating(t.id), isDl(t.id))) return false;
   // todos: pasa
 
   if (filterAccount && (t.cta || '') !== filterAccount) return false;
@@ -1123,7 +1163,7 @@ function render(){
   const gs = TRACKS.filter(t => getState(t.id) === 'g').length;
   const ps = TRACKS.filter(t => getState(t.id) === 'p').length;
   const g2s = TRACKS.filter(t => getState(t.id) === 'g2').length;
-  const dls = TRACKS.filter(t => getState(t.id) === 'dl').length;
+  const dls = TRACKS.filter(t => isDl(t.id)).length;
   const xs = TRACKS.filter(t => getState(t.id) === 'x').length;
   // Línea 1: cantidad visible / total (más grande, prominente)
   // Línea 2: desglose por estado (❤❤ primero, luego ❤, ✕, Nuevos)
@@ -1197,9 +1237,9 @@ function cardHTML(t){
   const stateBadge = s === 'g' ? '<span class="badge state-g">❤ Descargar</span>'
     : s === 'g2' ? '<span class="badge state-g2">❤❤ Descargar</span>'
     : s === 'p' ? '<span class="badge state-p">🤍 Potencial</span>'
-    : s === 'dl' ? '<span class="badge state-dl">⬇ Ya descargado</span>'
     : s === 'x' ? '<span class="badge state-x">✕ Descartado</span>'
     : '';
+  const dlBadge = isDl(t.id) ? '<span class="badge state-dl">⬇ Descargado</span>' : '';
 
   // Fila de quien
   const artist = t.a || '';
@@ -1249,7 +1289,6 @@ function cardHTML(t){
         <span class="sep">→</span>
         ${artBadge}
         <span class="name" data-artist="${esc(artist)}" title="Filtrar por artista">${esc(artist)}</span>
-        ${dlLink}
         ${srcBadge}
         ${critBadge}
       </div>`;
@@ -1260,7 +1299,6 @@ function cardHTML(t){
         ${artBadge}
         <span class="name artist-up" data-artist="${esc(artist)}" title="Filtrar por artista">${esc(artist)}</span>
         ${tipoBadge}
-        ${dlLink}
         ${srcBadge}
         ${critBadge}
       </div>`;
@@ -1279,11 +1317,11 @@ function cardHTML(t){
       ${whoHTML}
       <div class="meta">
         ${t.bpm ? '<span class="bpm" title="BPM (medido)">♩ ' + t.bpm + ' BPM</span>' : ''}
-        <span title="Subido a SoundCloud">⬆️ ${esc(t.d)}</span>
-        ${t.added ? '<span title="Agregado al catálogo">+ ' + esc(t.added) + '</span>' : ''}
+        <span title="Subido a SoundCloud: ${esc(t.d)}">⬆️ ${esc((t.d || '').slice(0, 7))}</span>
+        ${t.added ? '<span title="Agregado al catálogo: ' + esc(t.added) + '">+ ' + esc(t.added.slice(0, 7)) + '</span>' : ''}
         <span title="Movimiento: (likes + reposts + comentarios) por día">🔥 ${fmtMov(movOf(t))}/día</span>
       </div>
-      ${stateBadge ? '<div class="badges">' + stateBadge + '</div>' : ''}
+      ${(stateBadge || dlBadge) ? '<div class="badges">' + stateBadge + dlBadge + '</div>' : ''}
     </div>
   `;
 }
@@ -1654,7 +1692,7 @@ function updatePlayerUI(){
     '<button class="btn mark g2 ' + (s === 'g2' ? 'on' : '') + '" data-mark="' + esc(t.id) + '|g2">❤❤</button>' +
     '<button class="btn mark g '  + (s === 'g'  ? 'on' : '') + '" data-mark="' + esc(t.id) + '|g">❤</button>' +
     '<button class="btn mark p '  + (s === 'p'  ? 'on' : '') + '" data-mark="' + esc(t.id) + '|p" title="Potencial">🤍</button>' +
-    '<button class="btn mark dl ' + (s === 'dl' ? 'on' : '') + '" data-mark="' + esc(t.id) + '|dl">⬇</button>' +
+    '<button class="btn mark dl ' + (isDl(t.id) ? 'on' : '') + '" data-mark="' + esc(t.id) + '|dl">⬇</button>' +
     '<button class="btn mark x '  + (s === 'x'  ? 'on' : '') + '" data-mark="' + esc(t.id) + '|x">✕</button>';
 
   player.classList.add('visible');
@@ -1881,7 +1919,7 @@ document.getElementById('plMarks').addEventListener('click', e => {
   const isCurrent = t && t.u === currentPlayingUrl;
   // v25-n (Alejandro 2026-11-29): marcar ❤, ❤❤ o descartar NO avanza; sigue sonando.
   // Solo ⬇ avanza al siguiente. Desmarcar —volver a tocar el mismo botón— no avanza.
-  const advances = isCurrent && ['dl'].includes(s) && getState(id) !== s;
+  const advances = isCurrent && s === 'dl' && !isDl(id);   // v26-h: solo al prender ⬇
   setState(id, s);
   if (advances) { playNext(); scrollToPlaying(); }
 });
@@ -1957,13 +1995,7 @@ function populateAccountsDropdown(){
   TRACKS.forEach(t => {
     if (!t.cta || !inView(t)) return;
     const s = getState(t.id);
-    const inState = (filterState === 'nuevos') ? !s
-      : (filterState === 'g') ? s === 'g'
-      : (filterState === 'p') ? s === 'p'
-      : (filterState === 'g2') ? s === 'g2'
-      : (filterState === 'descargados') ? s === 'dl'
-      : (filterState === 'descartados') ? s === 'x'
-      : true;
+    const inState = stateViewMatch(getRating(t.id), isDl(t.id));
     if (inState) accountsSet.add(t.cta);
     if (!s) nuevosPorCuenta.set(t.cta, (nuevosPorCuenta.get(t.cta) || 0) + 1);
   });
@@ -1993,13 +2025,7 @@ function populateSourceDropdown(){
   const sources = [...new Set(
     TRACKS
       .filter(t => {
-        const s = getState(t.id);
-        if (filterState === 'nuevos' && s) return false;
-        if (filterState === 'g' && s !== 'g') return false;
-        if (filterState === 'p' && s !== 'p') return false;
-        if (filterState === 'g2' && s !== 'g2') return false;
-        if (filterState === 'descargados' && s !== 'dl') return false;
-        if (filterState === 'descartados' && s !== 'x') return false;
+        if (!stateViewMatch(getRating(t.id), isDl(t.id))) return false;
         if (filterAccount && (t.cta || '') !== filterAccount) return false;
         if (filterCrit && !critMatch(t)) return false;
         if (filterArtist && (t.a || '') !== filterArtist) return false;
@@ -2038,13 +2064,7 @@ function populateCritDropdown(){
   TRACKS.forEach(t => {
     if (!t.crit || !inView(t)) return;
     const s = getState(t.id);
-    const inState = (filterState === 'nuevos') ? !s
-      : (filterState === 'g') ? s === 'g'
-      : (filterState === 'p') ? s === 'p'
-      : (filterState === 'g2') ? s === 'g2'
-      : (filterState === 'descargados') ? s === 'dl'
-      : (filterState === 'descartados') ? s === 'x'
-      : true;
+    const inState = stateViewMatch(getRating(t.id), isDl(t.id));
     if (inState) critSet.add(t.crit);
     if (!s) nuevosPorCrit.set(t.crit, (nuevosPorCrit.get(t.crit) || 0) + 1);
   });
@@ -2099,13 +2119,7 @@ function populateArtistsDropdown(){
   TRACKS.forEach(t => {
     if (!t.a || !inView(t)) return;
     const s = getState(t.id);
-    const inState = (filterState === 'nuevos') ? !s
-      : (filterState === 'g') ? s === 'g'
-      : (filterState === 'p') ? s === 'p'
-      : (filterState === 'g2') ? s === 'g2'
-      : (filterState === 'descargados') ? s === 'dl'
-      : (filterState === 'descartados') ? s === 'x'
-      : true;
+    const inState = stateViewMatch(getRating(t.id), isDl(t.id));
     if (inState) artistSet.add(t.a);
     if (!s) nuevosPorArtista.set(t.a, (nuevosPorArtista.get(t.a) || 0) + 1);
   });
@@ -2263,6 +2277,51 @@ function renderStats(){
 
 function openStats(){ document.getElementById('statsView').hidden = false; document.getElementById('svHideUnfollow').hidden = (FOLLOWING.size === 0); renderStats(); }
 function closeStats(){ document.getElementById('statsView').hidden = true; }
+
+// v26-h: vista Descargas. "Por bajar" = ❤❤/❤ sin ⬇ (❤❤ primero, después por fecha de marca);
+// "Bajados" = todo lo que tiene ⬇. El link de descarga solo vive acá (no en la lista ni en el player).
+let dvMode = 'pend';
+function renderDlView(){
+  const pend = TRACKS.filter(t => ['g2','g'].includes(getRating(t.id)) && !isDl(t.id));
+  const done = TRACKS.filter(t => isDl(t.id));
+  document.querySelector('#dvSeg [data-dv="pend"]').textContent = 'Por bajar ' + fmt(pend.length);
+  document.querySelector('#dvSeg [data-dv="done"]').textContent = 'Bajados ' + fmt(done.length);
+  const rank = r => r === 'g2' ? 0 : r === 'g' ? 1 : 2;
+  const rows = (dvMode === 'pend' ? pend : done).slice().sort((a, b) =>
+    (rank(getRating(a.id)) - rank(getRating(b.id))) || (getStateTs(b.id) - getStateTs(a.id)));
+  document.getElementById('dvNote').textContent = dvMode === 'pend'
+    ? 'Tracks con ❤❤ o ❤ que aún no marcas ⬇. Al bajarlo y pasarlo a Rekordbox, toca ⬇ Listo.'
+    : 'Tracks marcados ⬇ (descargados para Rekordbox). Toca ⬇ Listo para desmarcar.';
+  const rIcon = r => r === 'g2' ? '❤❤' : r === 'g' ? '❤' : r === 'p' ? '🤍' : r === 'x' ? '✕' : '';
+  document.getElementById('dvList').innerHTML = rows.length ? rows.map(t => {
+    const lbl = dlLabel(t.dl);
+    const link = t.dlu
+      ? '<a class="dv-link" href="' + esc(t.dlu) + '" target="_blank" rel="noopener">' + esc(lbl || 'Descargar') + ' ↗</a>'
+      : '<a class="dv-link" href="' + esc(t.u) + '" target="_blank" rel="noopener">SoundCloud ↗</a>';
+    return '<div class="dv-row">'
+      + '<span class="dv-rate">' + rIcon(getRating(t.id)) + '</span>'
+      + '<div class="dv-main"><div class="dv-t">' + esc(t.t) + '</div>'
+      + '<div class="dv-a">' + esc(t.a || t.cta || '') + (t.bpm ? ' · ♩ ' + t.bpm : '') + '</div></div>'
+      + '<div class="dv-act">' + link
+      + '<button class="dv-done ' + (isDl(t.id) ? 'on' : '') + '" data-dvdone="' + esc(t.id) + '">⬇ Listo</button></div>'
+      + '</div>';
+  }).join('') : '<div class="sv-empty">' + (dvMode === 'pend' ? 'No hay ❤❤/❤ por bajar.' : 'Aún no hay tracks marcados ⬇.') + '</div>';
+}
+function openDlView(){ document.getElementById('dlView').hidden = false; renderDlView(); }
+function closeDlView(){ document.getElementById('dlView').hidden = true; }
+document.getElementById('dlBtn').addEventListener('click', openDlView);
+document.getElementById('dvBack').addEventListener('click', closeDlView);
+document.getElementById('dvSeg').addEventListener('click', e => {
+  const b = e.target.closest('button[data-dv]'); if (!b) return;
+  dvMode = b.dataset.dv;
+  document.querySelectorAll('#dvSeg button').forEach(x => x.classList.toggle('active', x === b));
+  renderDlView();
+});
+document.getElementById('dvList').addEventListener('click', e => {
+  const b = e.target.closest('[data-dvdone]'); if (!b) return;
+  setState(b.dataset.dvdone, 'dl');
+  renderDlView();
+});
 
 document.getElementById('statsBtn').addEventListener('click', openStats);
 document.getElementById('svBack').addEventListener('click', closeStats);
