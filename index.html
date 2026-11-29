@@ -502,7 +502,7 @@ const LS_QUEUE = 'sc_queue_v1';
 // Modo producción: carga tracks.json real y sincroniza con Google Sheet.
 // Versión del build. Subila cada vez que publiques para confirmar que
 // GitHub Pages ya sirve la última (se muestra arriba a la derecha).
-const APP_VERSION = 'v25-s';
+const APP_VERSION = 'v25-t';
 const DEV_MODE = false;
 const DEV_TRACKS = [
   {id:"davo--track1",u:"https://soundcloud.com/maccabihouse/daft-punk-hbfs-rafael-maccabi-edit",t:"Daft Punk - HBFS (Rafael Maccabi Edit)",a:"Maccabi House",d:"2026-06-15",r:3421,c:187,l:12450,g:"Indie Dance",dur:6.4,dl:"hypeddit",dlu:"https://hypeddit.com/example",cta:"davo",tipo:"REP",src:"Mis seguidos",added:"2026-07-12"},
@@ -532,9 +532,12 @@ let filterState = 'nuevos';
 let filterAccount = null;  // cuenta seleccionada del dropdown o null
 let filterSource = null;   // origen/fuente seleccionado del dropdown o null
 let filterCrit = null;     // criterio: nombre buscado en el título (o null)
-// v25-s: valor especial que agrupa todas las búsquedas "<Tema> (remixes)"
+// v25-t: valor especial que agrupa las búsquedas por NOMBRE DE TEMA (remixes de un track,
+// filtrados 120-130 BPM y con descarga). Las nuevas llevan el sufijo "(remixes)"; las anteriores
+// a esa convención se listan a mano. No incluye búsquedas por artista (Martial Simon, Tom Odell…).
 const CRIT_REMIXES = '__remixes__';
-const isRemixCrit = c => /\(remixes\)$/.test(c || '');
+const REMIX_CRITS_ANTIGUAS = new Set(['Crazy (Gnarls Barkley)', 'Crazy (Seal)', 'Nightcall', 'One More Time', "Wanna Be Startin' Somethin'"]);
+const isRemixCrit = c => /\(remixes\)$/.test(c || '') || REMIX_CRITS_ANTIGUAS.has(c);
 function critMatch(t){
   if (!filterCrit) return true;
   if (filterCrit === CRIT_REMIXES) return isRemixCrit(t.crit);
@@ -935,7 +938,7 @@ function render(){
       const _parts = [];
       if (filterAccount) _parts.push('  Cuenta: ' + filterAccount);
       if (filterSource) _parts.push('  Origen: ' + filterSource);
-      if (filterCrit) _parts.push('  Nombre: ' + (filterCrit === CRIT_REMIXES ? 'Todos los remixes' : filterCrit));
+      if (filterCrit) _parts.push('  Nombre: ' + (filterCrit === CRIT_REMIXES ? 'Remixes por tema' : filterCrit));
       if (filterArtist) _parts.push('  Artista: ' + filterArtist);
       const context = _parts.length ? '\n\nFiltro activo:\n' + _parts.join('\n') : '';
       const msg = '¿Descartar ' + fmt(n) + ' tracks?' + context + '\n\nEsta acción se puede revertir uno por uno desde la vista "Descartados".';
@@ -1862,7 +1865,7 @@ function populateCritDropdown(){
   const remixCrits = crits.filter(isRemixCrit);
   const nRemix = remixCrits.reduce((acc, c) => acc + (nuevosPorCrit.get(c) || 0), 0);
   const remixOpt = (remixCrits.length || filterCrit === CRIT_REMIXES)
-    ? '<option value="' + CRIT_REMIXES + '">🎛 Todos los remixes (' + remixCrits.length + ' temas' + (nRemix ? ' · ' + nRemix + ' nuevos' : '') + ')</option>'
+    ? '<option value="' + CRIT_REMIXES + '">🎛 Remixes por tema' + (nRemix ? ' (' + nRemix + ')' : '') + '</option>'
     : '';
   select.innerHTML = '<option value="">🔎 Todas las búsquedas (' + crits.length + ')</option>' + remixOpt +
     crits.map(a => {
