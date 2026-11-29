@@ -214,10 +214,10 @@
   /* Panel expandido: fixed real (el contenedor ya no tiene transform) */
   .pl-full{position:fixed;left:0;right:0;bottom:0;top:0;background:var(--bg);
     display:flex;flex-direction:column;
-    padding:env(safe-area-inset-top) 16px calc(16px + env(safe-area-inset-bottom));
+    padding:env(safe-area-inset-top) 16px calc(4px + env(safe-area-inset-bottom));
     transform:translateY(100%);transition:transform .3s ease;z-index:40}
   .player.open .pl-full{transform:translateY(0)}
-  .pl-full-head{display:flex;justify-content:center;padding:8px 0}
+  .pl-full-head{display:flex;justify-content:center;padding:2px 0}
   .pl-collapse{background:none;border:0;color:var(--fg);font-size:32px;
     cursor:pointer;padding:4px 40px;line-height:1}
 
@@ -258,7 +258,7 @@
   .btn.queue{flex:0 0 48px;font-size:16px;font-weight:700;
     transition:background .2s ease,color .2s ease,border-color .2s ease}
   .btn.queue.queued{background:var(--ok);border-color:var(--ok);color:var(--on-ok)}
-  .pl-full-body{flex:1 1 auto;display:flex;flex-direction:column;justify-content:flex-end;gap:12px}
+  .pl-full-body{flex:0 0 auto;display:flex;flex-direction:column;justify-content:flex-end;gap:10px}
   .pl-full-title{font-size:24px;font-weight:700;line-height:1.25}
   .pl-full-who{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:19px}
   /* Las reglas de color viven bajo .who, que acá no aplica: el panel necesita
@@ -277,6 +277,12 @@
   .pl-bar-fill{height:100%;width:0;background:var(--acc);transition:width .25s linear}
   .pl-times{display:flex;justify-content:space-between;font-size:19px;font-weight:600;
     color:var(--fg);font-variant-numeric:tabular-nums;margin-top:2px}
+  /* v26-g: tiempos a los lados de la barra, en una sola línea */
+  .pl-prog{display:flex;align-items:center;gap:10px}
+  .pl-prog .pl-bar{flex:1 1 auto}
+  .pl-prog span{flex:0 0 auto;font-size:16px;font-weight:600;color:var(--fg);
+    font-variant-numeric:tabular-nums;min-width:3.2em}
+  .pl-prog span:last-child{text-align:right}
   .pl-row{display:flex;gap:8px}
   .pl-row .btn{flex:1 1 0}
   .pl-row .btn.nav{flex:0 0 64px;font-size:16px}
@@ -489,8 +495,7 @@
       <div class="pl-full-who" id="plFullWho"></div>
       <div class="pl-full-orig" id="plFullOrig"></div>
       <div class="pl-full-stats" id="plFullStats" hidden></div>
-      <div class="pl-bar"><div class="pl-bar-fill" id="plBarFill"></div></div>
-      <div class="pl-times"><span id="plCur">0:00</span><span id="plDur">0:00</span></div>
+      <div class="pl-prog"><span id="plCur">0:00</span><div class="pl-bar"><div class="pl-bar-fill" id="plBarFill"></div></div><span id="plDur">0:00</span></div>
       <div class="pl-row">
         <button class="btn nav" id="plPrev" aria-label="Anterior">⏮</button>
         <button class="btn pl-play" id="plPlayFull" aria-label="Reproducir">▶</button>
@@ -528,7 +533,7 @@ const LS_QUEUE = 'sc_queue_v1';
 // Modo producción: carga tracks.json real y sincroniza con Google Sheet.
 // Versión del build. Subila cada vez que publiques para confirmar que
 // GitHub Pages ya sirve la última (se muestra arriba a la derecha).
-const APP_VERSION = 'v26-f';
+const APP_VERSION = 'v26-g';
 const DEV_MODE = false;
 const DEV_TRACKS = [
   {id:"davo--track1",u:"https://soundcloud.com/maccabihouse/daft-punk-hbfs-rafael-maccabi-edit",t:"Daft Punk - HBFS (Rafael Maccabi Edit)",a:"Maccabi House",d:"2026-06-15",r:3421,c:187,l:12450,g:"Indie Dance",dur:6.4,dl:"hypeddit",dlu:"https://hypeddit.com/example",cta:"davo",tipo:"REP",src:"Mis seguidos",added:"2026-07-12"},
