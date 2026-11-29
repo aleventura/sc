@@ -263,6 +263,9 @@
   .pl-full-who .name.artist-up{color:var(--acc)}
   .pl-full-who .name.reposter{color:var(--acc2)}
   .pl-full-who .sep{color:var(--dim)}
+  /* v25-p: reposts / comentarios / likes de SoundCloud en el player expandido */
+  .pl-full-stats{display:flex;gap:18px;flex-wrap:wrap;font-size:18px;color:var(--fg)}
+  .pl-full-stats span{white-space:nowrap}
   /* Barra de progreso del panel expandido. La de la mini barra queda tapada
      por el panel (z-index), así que el panel necesita la suya. */
   .pl-bar{height:8px;background:var(--btn);border:1px solid var(--border);
@@ -458,6 +461,7 @@
     <div class="pl-full-body">
       <div class="pl-full-title" id="plFullTitle"></div>
       <div class="pl-full-who" id="plFullWho"></div>
+      <div class="pl-full-stats" id="plFullStats"></div>
       <div class="pl-bar"><div class="pl-bar-fill" id="plBarFill"></div></div>
       <div class="pl-times"><span id="plCur">0:00</span><span id="plDur">0:00</span></div>
       <div class="pl-row">
@@ -497,7 +501,7 @@ const LS_QUEUE = 'sc_queue_v1';
 // Modo producción: carga tracks.json real y sincroniza con Google Sheet.
 // Versión del build. Subila cada vez que publiques para confirmar que
 // GitHub Pages ya sirve la última (se muestra arriba a la derecha).
-const APP_VERSION = 'v25-o';
+const APP_VERSION = 'v25-p';
 const DEV_MODE = false;
 const DEV_TRACKS = [
   {id:"davo--track1",u:"https://soundcloud.com/maccabihouse/daft-punk-hbfs-rafael-maccabi-edit",t:"Daft Punk - HBFS (Rafael Maccabi Edit)",a:"Maccabi House",d:"2026-06-15",r:3421,c:187,l:12450,g:"Indie Dance",dur:6.4,dl:"hypeddit",dlu:"https://hypeddit.com/example",cta:"davo",tipo:"REP",src:"Mis seguidos",added:"2026-07-12"},
@@ -1407,6 +1411,10 @@ function updatePlayerUI(){
       + (_wr.foundVia ? '<span class="badge crit">🔎 ' + esc(_wr.foundVia) + '</span>' : '');
   }
   document.getElementById('plFullWho').innerHTML = _whoHTML + dl;
+  document.getElementById('plFullStats').innerHTML =
+    '<span title="Reposts">♻ ' + fmt(t.r) + '</span>' +
+    '<span title="Comentarios">💬 ' + fmt(t.c) + '</span>' +
+    '<span title="Likes en SoundCloud">♡ ' + fmt(t.l) + '</span>';
 
   const s = getState(t.id);
   document.getElementById('plMarks').innerHTML =
