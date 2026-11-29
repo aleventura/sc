@@ -497,7 +497,7 @@ const LS_QUEUE = 'sc_queue_v1';
 // Modo producción: carga tracks.json real y sincroniza con Google Sheet.
 // Versión del build. Subila cada vez que publiques para confirmar que
 // GitHub Pages ya sirve la última (se muestra arriba a la derecha).
-const APP_VERSION = 'v25-n';
+const APP_VERSION = 'v25-o';
 const DEV_MODE = false;
 const DEV_TRACKS = [
   {id:"davo--track1",u:"https://soundcloud.com/maccabihouse/daft-punk-hbfs-rafael-maccabi-edit",t:"Daft Punk - HBFS (Rafael Maccabi Edit)",a:"Maccabi House",d:"2026-06-15",r:3421,c:187,l:12450,g:"Indie Dance",dur:6.4,dl:"hypeddit",dlu:"https://hypeddit.com/example",cta:"davo",tipo:"REP",src:"Mis seguidos",added:"2026-07-12"},
@@ -1724,6 +1724,8 @@ function populateAccountsDropdown(){
     if (inState) accountsSet.add(t.cta);
     if (!s) nuevosPorCuenta.set(t.cta, (nuevosPorCuenta.get(t.cta) || 0) + 1);
   });
+  // v25-o: la cuenta filtrada se mantiene aunque ya no tenga tracks en esta vista (no resetear el filtro al marcar el último).
+  if (filterAccount) accountsSet.add(filterAccount);
   const accounts = [...accountsSet].sort((a, b) => a.localeCompare(b, 'es'));
 
   const select = document.getElementById('selectAccount');
@@ -1761,6 +1763,7 @@ function populateSourceDropdown(){
       })
       .map(t => t.src)
       .filter(Boolean)
+      .concat(filterSource ? [filterSource] : [])   // v25-o: mantener el origen filtrado
   )].sort((a, b) => a.localeCompare(b, 'es'));
 
   const select = document.getElementById('selectSource');
@@ -1800,6 +1803,9 @@ function populateCritDropdown(){
     if (inState) critSet.add(t.crit);
     if (!s) nuevosPorCrit.set(t.crit, (nuevosPorCrit.get(t.crit) || 0) + 1);
   });
+  // v25-o: la búsqueda filtrada se mantiene aunque ya no tenga tracks en esta vista
+  // (antes, al marcar el último nuevo de una búsqueda, el filtro se borraba y ❤ mostraba todo).
+  if (filterCrit) critSet.add(filterCrit);
   const crits = [...critSet].sort((a, b) => a.localeCompare(b, 'es'));
 
   const select = document.getElementById('selectCrit');
