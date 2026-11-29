@@ -113,6 +113,7 @@
   .meta{display:flex;gap:10px;flex-wrap:wrap;font-size:15px;color:var(--fg);margin-bottom:6px}
   .meta .a{color:var(--fg)}
   .meta .dl{color:var(--acc)}
+  .meta .bpm,.pl-full-stats .bpm{color:var(--fg);font-weight:600} /* v25-r */
   .who{display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:16px;margin-bottom:6px}
   .who .name{cursor:pointer;padding:2px 6px;background:var(--btn);
     border-radius:4px;border:1px solid transparent;transition:background .2s ease,border-color .2s ease}
@@ -501,7 +502,7 @@ const LS_QUEUE = 'sc_queue_v1';
 // Modo producción: carga tracks.json real y sincroniza con Google Sheet.
 // Versión del build. Subila cada vez que publiques para confirmar que
 // GitHub Pages ya sirve la última (se muestra arriba a la derecha).
-const APP_VERSION = 'v25-q';
+const APP_VERSION = 'v25-r';
 const DEV_MODE = false;
 const DEV_TRACKS = [
   {id:"davo--track1",u:"https://soundcloud.com/maccabihouse/daft-punk-hbfs-rafael-maccabi-edit",t:"Daft Punk - HBFS (Rafael Maccabi Edit)",a:"Maccabi House",d:"2026-06-15",r:3421,c:187,l:12450,g:"Indie Dance",dur:6.4,dl:"hypeddit",dlu:"https://hypeddit.com/example",cta:"davo",tipo:"REP",src:"Mis seguidos",added:"2026-07-12"},
@@ -1099,6 +1100,7 @@ function cardHTML(t){
       </div>
       ${whoHTML}
       <div class="meta">
+        ${t.bpm ? '<span class="bpm" title="BPM (medido)">♩ ' + t.bpm + ' BPM</span>' : ''}
         <span title="Subido a SoundCloud">⬆️ ${esc(t.d)}</span>
         ${t.added ? '<span title="Agregado al catálogo">+ ' + esc(t.added) + '</span>' : ''}
         <span>♻ ${fmt(t.r)}</span>
@@ -1418,6 +1420,9 @@ function updatePlayerUI(){
   document.getElementById('plMiniArtist').textContent =
     _wr.isRep ? (_wr.cta + '  →  ' + _wr.a)
               : ((_wr.a || _wr.cta) + (_wr.foundVia ? '  ·  🔎 ' + _wr.foundVia : ''));
+  // v25-r: BPM al inicio de la línea del mini player (si está medido)
+  if (t.bpm) document.getElementById('plMiniArtist').textContent =
+    t.bpm + ' BPM  ·  ' + document.getElementById('plMiniArtist').textContent;
   document.getElementById('plFullTitle').textContent = t.t;
 
   const dl = t.dlu ? '<a class="dl-link" href="' + esc(t.dlu) + '" target="_blank" rel="noopener">' +
@@ -1438,6 +1443,7 @@ function updatePlayerUI(){
   }
   document.getElementById('plFullWho').innerHTML = _whoHTML + dl;
   document.getElementById('plFullStats').innerHTML =
+    (t.bpm ? '<span class="bpm" title="BPM (medido)">♩ ' + t.bpm + ' BPM</span>' : '') +
     '<span title="Reposts">♻ ' + fmt(t.r) + '</span>' +
     '<span title="Comentarios">💬 ' + fmt(t.c) + '</span>' +
     '<span title="Likes en SoundCloud">♡ ' + fmt(t.l) + '</span>';
