@@ -502,7 +502,7 @@ const LS_QUEUE = 'sc_queue_v1';
 // Modo producción: carga tracks.json real y sincroniza con Google Sheet.
 // Versión del build. Subila cada vez que publiques para confirmar que
 // GitHub Pages ya sirve la última (se muestra arriba a la derecha).
-const APP_VERSION = 'v25-t';
+const APP_VERSION = 'v25-u';
 const DEV_MODE = false;
 const DEV_TRACKS = [
   {id:"davo--track1",u:"https://soundcloud.com/maccabihouse/daft-punk-hbfs-rafael-maccabi-edit",t:"Daft Punk - HBFS (Rafael Maccabi Edit)",a:"Maccabi House",d:"2026-06-15",r:3421,c:187,l:12450,g:"Indie Dance",dur:6.4,dl:"hypeddit",dlu:"https://hypeddit.com/example",cta:"davo",tipo:"REP",src:"Mis seguidos",added:"2026-07-12"},
@@ -533,11 +533,15 @@ let filterAccount = null;  // cuenta seleccionada del dropdown o null
 let filterSource = null;   // origen/fuente seleccionado del dropdown o null
 let filterCrit = null;     // criterio: nombre buscado en el título (o null)
 // v25-t: valor especial que agrupa las búsquedas por NOMBRE DE TEMA (remixes de un track,
-// filtrados 120-130 BPM y con descarga). Las nuevas llevan el sufijo "(remixes)"; las anteriores
-// a esa convención se listan a mano. No incluye búsquedas por artista (Martial Simon, Tom Odell…).
+// filtrados 120-130 BPM y con descarga). No incluye búsquedas por artista (Martial Simon, Tom Odell…).
 const CRIT_REMIXES = '__remixes__';
-const REMIX_CRITS_ANTIGUAS = new Set(['Crazy (Gnarls Barkley)', 'Crazy (Seal)', 'Nightcall', 'One More Time', "Wanna Be Startin' Somethin'"]);
-const isRemixCrit = c => /\(remixes\)$/.test(c || '') || REMIX_CRITS_ANTIGUAS.has(c);
+// v25-u: las búsquedas por tema se reconocen por el campo rt:1 de sus tracks (el nombre es "Tema (Artista)").
+let _rtSet = null, _rtN = -1, _rtArr = null;
+function isRemixCrit(c){
+  if (!c) return false;
+  if (_rtArr !== TRACKS || _rtN !== TRACKS.length) { _rtSet = new Set(TRACKS.filter(t => t.rt && t.crit).map(t => t.crit)); _rtN = TRACKS.length; _rtArr = TRACKS; }
+  return _rtSet.has(c);
+}
 function critMatch(t){
   if (!filterCrit) return true;
   if (filterCrit === CRIT_REMIXES) return isRemixCrit(t.crit);
