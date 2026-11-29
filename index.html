@@ -301,7 +301,17 @@
   .card.playing{border-color:var(--acc)}
   /* Card con ícono de play a la izquierda */
   .card-main{display:flex;align-items:flex-start;gap:10px;margin-bottom:6px}
-  .card-main .title{flex:1 1 auto;min-width:0;margin:0}
+  .card-main .title{flex:1 1 auto;min-width:0;margin:0;cursor:pointer}
+  /* v25-w: aviso grande de error de sincronización, al centro de la pantalla */
+  #syncModal{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.72);padding:24px}
+  #syncModal.on{display:flex}
+  #syncModal .box{max-width:420px;width:100%;background:#7a1f1f;color:#fff;border-radius:16px;padding:24px 20px;
+    text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+  #syncModal .ico{font-size:48px;line-height:1}
+  #syncModal h2{font-size:24px;margin:10px 0 8px}
+  #syncModal p{font-size:18px;line-height:1.4;margin:0 0 18px}
+  #syncModal button{font-size:20px;font-weight:700;padding:14px 28px;border-radius:12px;border:0;background:#fff;color:#7a1f1f}
   .card-play{flex:0 0 auto;width:38px;height:38px;border-radius:50%;
     background:var(--btn);border:1px solid var(--border);color:var(--fg);
     font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;
@@ -502,7 +512,7 @@ const LS_QUEUE = 'sc_queue_v1';
 // Modo producción: carga tracks.json real y sincroniza con Google Sheet.
 // Versión del build. Subila cada vez que publiques para confirmar que
 // GitHub Pages ya sirve la última (se muestra arriba a la derecha).
-const APP_VERSION = 'v25-v';
+const APP_VERSION = 'v25-w';
 const DEV_MODE = false;
 const DEV_TRACKS = [
   {id:"davo--track1",u:"https://soundcloud.com/maccabihouse/daft-punk-hbfs-rafael-maccabi-edit",t:"Daft Punk - HBFS (Rafael Maccabi Edit)",a:"Maccabi House",d:"2026-06-15",r:3421,c:187,l:12450,g:"Indie Dance",dur:6.4,dl:"hypeddit",dlu:"https://hypeddit.com/example",cta:"davo",tipo:"REP",src:"Mis seguidos",added:"2026-07-12"},
@@ -705,6 +715,30 @@ function applySync(){
     el.textContent = (lastSync.msg && lastSync.kind !== 'ok' && !playerOn) ? ' · ' + lastSync.msg : '';
   }
   showSyncError((lastSync.kind === 'err' && playerOn) ? lastSync.msg : '');
+  showSyncModal(lastSync.kind === 'err' ? lastSync.msg : '');
+}
+
+// v25-w: aviso grande al centro cuando las marcas no se están guardando.
+// Se cierra con "Entendido"; vuelve a aparecer si el error cambia o sigue después de 60 s.
+// Se oculta solo cuando la sincronización vuelve a estar bien.
+let _modalDismissed = {msg: '', at: 0};
+function showSyncModal(msg){
+  let m = document.getElementById('syncModal');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'syncModal';
+    m.innerHTML = '<div class="box"><div class="ico">⚠️</div><h2>Las marcas NO se están guardando</h2>' +
+      '<p id="syncModalMsg"></p><button id="syncModalOk">Entendido</button></div>';
+    document.body.appendChild(m);
+    document.getElementById('syncModalOk').addEventListener('click', () => {
+      _modalDismissed = {msg: document.getElementById('syncModalMsg').textContent, at: Date.now()};
+      m.classList.remove('on');
+    });
+  }
+  if (!msg) { m.classList.remove('on'); _modalDismissed = {msg: '', at: 0}; return; }
+  const snoozed = _modalDismissed.msg === msg && (Date.now() - _modalDismissed.at) < 60000;
+  document.getElementById('syncModalMsg').textContent = msg;
+  if (!snoozed) m.classList.add('on');
 }
 
 // Franja de error de sync dentro del player (ambar, distinta del aviso rojo de reproductor bloqueado)
@@ -856,6 +890,10 @@ function render(){
     list.innerHTML = filtered.map(cardHTML).join('');
     list.querySelectorAll('[data-play]').forEach(el => {
       el.addEventListener('click', () => playTrack(el.dataset.play));
+    });
+    // v25-w: tocar el nombre carga el track en el player sin reproducir
+    list.querySelectorAll('[data-cue]').forEach(el => {
+      el.addEventListener('click', () => cueTrack(el.dataset.cue));
     });
     list.querySelectorAll('[data-queue]').forEach(el => {
       setQueueBtn(el, queue.includes(el.dataset.queue));
@@ -1118,7 +1156,7 @@ function cardHTML(t){
     <div class="card ${isCurrent ? 'playing' : ''}" data-track-id="${esc(t.id)}">
       <div class="card-main">
         <button class="card-play ${isCurrent ? 'on' : ''}" data-play="${esc(t.u)}" aria-label="Reproducir">${playing ? '⏸' : '▶'}</button>
-        <div class="title">${esc(t.t)}</div>
+        <div class="title" data-cue="${esc(t.u)}">${esc(t.t)}</div>
         <button class="card-q" data-queue="${esc(t.id)}" title="Poner a continuación">＋</button>
       </div>
       ${whoHTML}
@@ -1249,6 +1287,27 @@ function playTrack(url){
   highlightPlayingCard();
   preloadNext();
   armBlockCheck();
+}
+
+// v25-w: carga un track en el player SIN reproducir (tocar el nombre en la lista).
+function cueTrack(url){
+  if (currentPlayingUrl === url) return;           // ya está cargado
+  const other = otherIdx();
+  if (W[active].w) W[active].w.pause();
+  if (W[other].url === url) {
+    active = other;                                  // estaba precargado
+    if (W[active].w) { W[active].w.pause(); W[active].w.seekTo(0); }
+  } else {
+    active = other;
+    loadInto(active, url);                           // el widget carga con auto_play=false
+  }
+  playerState = 'paused';
+  currentPlayingUrl = url;
+  setMediaSession(url);
+  updatePlayerUI();
+  updatePlayButtons();
+  highlightPlayingCard();
+  preloadNext();
 }
 
 // Deja el siguiente track de la lista cargado en el slot inactivo
