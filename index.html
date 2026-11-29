@@ -413,9 +413,9 @@
     </div>
     <div class="filters" id="sortFilters">
       <button class="chip sec" data-sort="marcado" id="sortMarcado">Marcado ↓</button>
-      <button class="chip sec active" data-sort="fecha" title="Ordenar por fecha de subida a SoundCloud">⬆️ ↓</button>
+      <button class="chip sec" data-sort="fecha" title="Ordenar por fecha de subida a SoundCloud">⬆️ ↓</button>
       <button class="chip sec" data-sort="added" title="Ordenar por fecha en que se agregó al catálogo">+ ↓</button>
-      <button class="chip sec" data-sort="mov" title="Ordenar por movimiento: (likes + reposts + comentarios) por día desde la subida">🔥 ↓</button>
+      <button class="chip sec active" data-sort="mov" title="Ordenar por movimiento: (likes + reposts + comentarios) por día desde la subida">🔥 ↓</button>
     </div>
     <div class="search-row">
       <select class="search-input" id="selectSource">
@@ -515,7 +515,7 @@ const LS_QUEUE = 'sc_queue_v1';
 // Modo producción: carga tracks.json real y sincroniza con Google Sheet.
 // Versión del build. Subila cada vez que publiques para confirmar que
 // GitHub Pages ya sirve la última (se muestra arriba a la derecha).
-const APP_VERSION = 'v26-a';
+const APP_VERSION = 'v26-b';
 const DEV_MODE = false;
 const DEV_TRACKS = [
   {id:"davo--track1",u:"https://soundcloud.com/maccabihouse/daft-punk-hbfs-rafael-maccabi-edit",t:"Daft Punk - HBFS (Rafael Maccabi Edit)",a:"Maccabi House",d:"2026-06-15",r:3421,c:187,l:12450,g:"Indie Dance",dur:6.4,dl:"hypeddit",dlu:"https://hypeddit.com/example",cta:"davo",tipo:"REP",src:"Mis seguidos",added:"2026-07-12"},
@@ -561,7 +561,7 @@ function critMatch(t){
   return (t.crit || '') === filterCrit;
 }
 let filterArtist = null;   // artista (t.a); sin dropdown, se setea desde Stats
-let sortBy = 'fecha';
+let sortBy = 'mov';
 let currentPlayingUrl = null;  // track cuyo widget está abierto (o null)
 let filteredTracks = [];       // lista visible actual (para playNext)
 let playerState = 'stopped';   // 'playing' | 'paused' | 'stopped'
@@ -1835,8 +1835,8 @@ function syncSortForView(){
   // El orden "Marcado ↓" existe salvo en Nuevos (ahí no hay marcas)
   if (chip) chip.style.display = esNuevos ? 'none' : '';
   if (esNuevos || esTodos) {
-    // Vistas amplias: orden por fecha SC por defecto (no forzar "Marcado")
-    if (sortBy === 'marcado') setSort('fecha');
+    // Vistas amplias: orden por movimiento por defecto (v26-b) (no forzar "Marcado")
+    if (sortBy === 'marcado') setSort('mov');
   } else {
     // Vista de una marca puntual: ordenar por cuándo se marcó
     setSort('marcado');
