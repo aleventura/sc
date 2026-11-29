@@ -92,6 +92,7 @@
     font-weight:600;line-height:1.3;white-space:nowrap}
   .stat-pill.s-g2{background:var(--t-acc);color:var(--acc)}
   .stat-pill.s-g{background:var(--t-ok);color:var(--ok)}
+  .stat-pill.s-p{background:var(--btn);color:var(--fg);border:1px dashed var(--ok)}
   .stat-pill.s-dl{background:var(--t-acc2);color:var(--acc2)}
   .stat-pill.s-x{background:var(--t-no);color:var(--no)}
   .stat-pill.s-new{background:var(--btn);color:var(--dim)}
@@ -151,6 +152,7 @@
   .badge{font-size:11px;padding:2px 6px;border-radius:6px;background:var(--btn);color:var(--dim);
     transition:background .2s ease,color .2s ease}
   .badge.state-g{background:var(--t-ok);color:var(--ok)}
+  .badge.state-p{background:var(--btn);color:var(--fg);border:1px dashed var(--ok)}
   .badge.state-g2{background:var(--t-acc);color:var(--acc);border:1px solid var(--acc);font-weight:700}
   .badge.state-dl{background:var(--t-acc2);color:var(--acc2)}
   .badge.state-x{background:var(--t-no);color:var(--no)}
@@ -174,6 +176,7 @@
   .btn.mark{padding:18px 6px;font-size:16px;transition:background .2s ease,border-color .2s ease,color .2s ease,transform .1s ease}
   .btn.mark:active{transform:scale(.96)}
   .btn.g.on{background:var(--ok);border-color:var(--ok);color:var(--on-ok)}
+  .btn.p.on{background:var(--t-ok);border:1px dashed var(--ok);color:var(--fg)}
   .btn.g2.on{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
   .btn.dl.on{background:var(--acc2);border-color:var(--acc2);color:var(--on-acc2)}
   .btn.x.on{background:var(--no);border-color:var(--no);color:var(--on-no)}
@@ -404,6 +407,7 @@
       <button class="chip active" data-state="nuevos" title="Nuevos">✨</button>
       <button class="chip" data-state="g2" title="Doble corazón">❤❤</button>
       <button class="chip" data-state="g" title="Un corazón">❤</button>
+      <button class="chip" data-state="p" title="Potencial: candidato a elegir entre versiones">🤍</button>
       <button class="chip" data-state="descargados" title="Ya descargados">⬇</button>
       <button class="chip" data-state="descartados" title="Descartados">✕</button>
     </div>
@@ -512,7 +516,7 @@ const LS_QUEUE = 'sc_queue_v1';
 // Modo producción: carga tracks.json real y sincroniza con Google Sheet.
 // Versión del build. Subila cada vez que publiques para confirmar que
 // GitHub Pages ya sirve la última (se muestra arriba a la derecha).
-const APP_VERSION = 'v25-x';
+const APP_VERSION = 'v25-y';
 const DEV_MODE = false;
 const DEV_TRACKS = [
   {id:"davo--track1",u:"https://soundcloud.com/maccabihouse/daft-punk-hbfs-rafael-maccabi-edit",t:"Daft Punk - HBFS (Rafael Maccabi Edit)",a:"Maccabi House",d:"2026-06-15",r:3421,c:187,l:12450,g:"Indie Dance",dur:6.4,dl:"hypeddit",dlu:"https://hypeddit.com/example",cta:"davo",tipo:"REP",src:"Mis seguidos",added:"2026-07-12"},
@@ -832,6 +836,7 @@ function setState(id, s){
   const leavesView = (
     (filterState === 'nuevos' && newState) ||
     (filterState === 'g' && newState !== 'g') ||
+    (filterState === 'p' && newState !== 'p') ||
     (filterState === 'g2' && newState !== 'g2') ||
     (filterState === 'descargados' && newState !== 'dl') ||
     (filterState === 'descartados' && newState !== 'x')
@@ -878,6 +883,7 @@ function passesFilter(t){
   const s = getState(t.id);
   if (filterState === 'nuevos' && s) return false;
   if (filterState === 'g' && s !== 'g') return false;
+  if (filterState === 'p' && s !== 'p') return false;
   if (filterState === 'g2' && s !== 'g2') return false;
   if (filterState === 'descargados' && s !== 'dl') return false;
   if (filterState === 'descartados' && s !== 'x') return false;
@@ -1037,6 +1043,7 @@ function render(){
   const total = TRACKS.length;
   const nvos = TRACKS.filter(t => !getState(t.id)).length;
   const gs = TRACKS.filter(t => getState(t.id) === 'g').length;
+  const ps = TRACKS.filter(t => getState(t.id) === 'p').length;
   const g2s = TRACKS.filter(t => getState(t.id) === 'g2').length;
   const dls = TRACKS.filter(t => getState(t.id) === 'dl').length;
   const xs = TRACKS.filter(t => getState(t.id) === 'x').length;
@@ -1053,6 +1060,7 @@ function render(){
   _setChip('nuevos', '✨ ' + fmt(nvos));
   _setChip('g2', '❤❤ ' + fmt(g2s));
   _setChip('g', '❤ ' + fmt(gs));
+  _setChip('p', '🤍 ' + fmt(ps));
   _setChip('descargados', '⬇ ' + fmt(dls));
   _setChip('descartados', '✕ ' + fmt(xs));
   applySync();
@@ -1110,6 +1118,7 @@ function cardHTML(t){
   const s = getState(t.id);
   const stateBadge = s === 'g' ? '<span class="badge state-g">❤ Descargar</span>'
     : s === 'g2' ? '<span class="badge state-g2">❤❤ Descargar</span>'
+    : s === 'p' ? '<span class="badge state-p">🤍 Potencial</span>'
     : s === 'dl' ? '<span class="badge state-dl">⬇ Ya descargado</span>'
     : s === 'x' ? '<span class="badge state-x">✕ Descartado</span>'
     : '';
@@ -1564,6 +1573,7 @@ function updatePlayerUI(){
   document.getElementById('plMarks').innerHTML =
     '<button class="btn mark g2 ' + (s === 'g2' ? 'on' : '') + '" data-mark="' + esc(t.id) + '|g2">❤❤</button>' +
     '<button class="btn mark g '  + (s === 'g'  ? 'on' : '') + '" data-mark="' + esc(t.id) + '|g">❤</button>' +
+    '<button class="btn mark p '  + (s === 'p'  ? 'on' : '') + '" data-mark="' + esc(t.id) + '|p" title="Potencial">🤍</button>' +
     '<button class="btn mark dl ' + (s === 'dl' ? 'on' : '') + '" data-mark="' + esc(t.id) + '|dl">⬇</button>' +
     '<button class="btn mark x '  + (s === 'x'  ? 'on' : '') + '" data-mark="' + esc(t.id) + '|x">✕</button>';
 
@@ -1869,6 +1879,7 @@ function populateAccountsDropdown(){
     const s = getState(t.id);
     const inState = (filterState === 'nuevos') ? !s
       : (filterState === 'g') ? s === 'g'
+      : (filterState === 'p') ? s === 'p'
       : (filterState === 'g2') ? s === 'g2'
       : (filterState === 'descargados') ? s === 'dl'
       : (filterState === 'descartados') ? s === 'x'
@@ -1905,6 +1916,7 @@ function populateSourceDropdown(){
         const s = getState(t.id);
         if (filterState === 'nuevos' && s) return false;
         if (filterState === 'g' && s !== 'g') return false;
+        if (filterState === 'p' && s !== 'p') return false;
         if (filterState === 'g2' && s !== 'g2') return false;
         if (filterState === 'descargados' && s !== 'dl') return false;
         if (filterState === 'descartados' && s !== 'x') return false;
@@ -1948,6 +1960,7 @@ function populateCritDropdown(){
     const s = getState(t.id);
     const inState = (filterState === 'nuevos') ? !s
       : (filterState === 'g') ? s === 'g'
+      : (filterState === 'p') ? s === 'p'
       : (filterState === 'g2') ? s === 'g2'
       : (filterState === 'descargados') ? s === 'dl'
       : (filterState === 'descartados') ? s === 'x'
@@ -1999,6 +2012,7 @@ function populateArtistsDropdown(){
     const s = getState(t.id);
     const inState = (filterState === 'nuevos') ? !s
       : (filterState === 'g') ? s === 'g'
+      : (filterState === 'p') ? s === 'p'
       : (filterState === 'g2') ? s === 'g2'
       : (filterState === 'descargados') ? s === 'dl'
       : (filterState === 'descartados') ? s === 'x'
