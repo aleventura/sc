@@ -501,7 +501,7 @@ const LS_QUEUE = 'sc_queue_v1';
 // Modo producción: carga tracks.json real y sincroniza con Google Sheet.
 // Versión del build. Subila cada vez que publiques para confirmar que
 // GitHub Pages ya sirve la última (se muestra arriba a la derecha).
-const APP_VERSION = 'v25-p';
+const APP_VERSION = 'v25-q';
 const DEV_MODE = false;
 const DEV_TRACKS = [
   {id:"davo--track1",u:"https://soundcloud.com/maccabihouse/daft-punk-hbfs-rafael-maccabi-edit",t:"Daft Punk - HBFS (Rafael Maccabi Edit)",a:"Maccabi House",d:"2026-06-15",r:3421,c:187,l:12450,g:"Indie Dance",dur:6.4,dl:"hypeddit",dlu:"https://hypeddit.com/example",cta:"davo",tipo:"REP",src:"Mis seguidos",added:"2026-07-12"},
@@ -544,6 +544,12 @@ let lastSync = {kind:'', msg:''};  // último estado de sync (persiste entre ren
 const LS_DIRTY = 'sc_tracks_dirty_v1';   // hay marcas locales sin confirmar en el Sheet
 function markDirty(v){ try { localStorage.setItem(LS_DIRTY, v ? '1' : '0'); } catch(e){} }
 function isDirty(){ try { return localStorage.getItem(LS_DIRTY) === '1'; } catch(e){ return false; } }
+// v25-q: momento del último pull exitoso. Las marcas locales posteriores a ese momento que la
+// planilla no tiene NO se borran al traer la planilla (antes, si un envío no llegaba, el pull
+// siguiente las pisaba y la marca desaparecía). Primera vez: se protege lo marcado en las últimas 24 h.
+const LS_LASTPULL = 'sc_tracks_lastpull_v1';
+function getLastPull(){ try { const v = parseInt(localStorage.getItem(LS_LASTPULL), 10); return v || (Date.now() - 24*3600e3); } catch(e){ return 0; } }
+function setLastPull(t){ try { localStorage.setItem(LS_LASTPULL, String(t)); } catch(e){} }
 // Epoch ms de un valor de marca ('g@171...'); 0 si no trae fecha.
 function tsOfRaw(raw){ if (!raw) return 0; const i = raw.indexOf('@'); return i === -1 ? 0 : (parseInt(raw.slice(i+1),10) || 0); }
 // Une remoto + local por marca: gana la mas nueva (empate -> local). Conserva las de ambos lados.
@@ -574,12 +580,16 @@ function pushState(){
   // no-cors: Apps Script no manda cabeceras CORS en la respuesta del POST, y iOS Safari
   // bloqueaba la lectura (el GET del pull si funciona). El POST igual llega y guarda en la
   // planilla; la respuesta es opaca, asi que confirmamos como 'enviado'.
-  fetch(SYNC_URL, {
-    method: 'POST',
-    mode: 'no-cors',
-    headers: {'Content-Type': 'text/plain;charset=utf-8'},
-    body: 'data=' + encodeURIComponent(payloadJson)
-  })
+  const _body = 'data=' + encodeURIComponent(payloadJson);
+  // v25-q: primero con CORS para confirmar {"ok":true}; si el navegador no deja leer la respuesta, envío opaco.
+  fetch(SYNC_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: _body})
+    .then(r => r.json()).then(j => { if (!j || j.ok !== true) throw new Error('respuesta sin ok'); })
+    .catch(() => fetch(SYNC_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: {'Content-Type': 'text/plain;charset=utf-8'},
+      body: _body
+    }))
     .then(() => {
       pushRetries = 0;
       if (JSON.stringify(st) === payloadJson) markDirty(false); // nada cambio mientras subia
@@ -600,6 +610,7 @@ function pushState(){
 function pullState(){
   if (SYNC_URL.startsWith('REPLACE')) return;
   if (DEV_MODE) return; // no traer marcas reales al testear
+  const _pullStart = Date.now();
   fetch(SYNC_URL)
     .then(r => {
       if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -615,12 +626,27 @@ function pullState(){
         setSync('ok', 'Combinado ' + Object.keys(st).length + ' marcas, subiendo…');
         schedulePush();
       } else {
-        // Sin cambios locales pendientes: la planilla manda.
-        st = remote;
+        // Sin cambios locales pendientes: la planilla manda, salvo marcas locales hechas
+        // después del último pull que la planilla no tiene o tiene más viejas (v25-q).
+        const since = getLastPull();
+        const keep = {};
+        for (const id in st){
+          const lt = tsOfRaw(st[id]);
+          if (lt > since && lt > ((id in remote) ? tsOfRaw(remote[id]) : -1)) keep[id] = st[id];
+        }
+        const nKeep = Object.keys(keep).length;
+        st = Object.assign({}, remote, keep);
         localStorage.setItem(LS, JSON.stringify(st));
         if (typeof render === 'function') render();
-        setSync('ok', 'Cargado ' + Object.keys(st).length + ' marcas');
+        if (nKeep) {
+          markDirty(true);
+          setSync('ok', 'Recuperadas ' + nKeep + ' marcas locales, subiendo…');
+          schedulePush();
+        } else {
+          setSync('ok', 'Cargado ' + Object.keys(st).length + ' marcas');
+        }
       }
+      setLastPull(_pullStart);
     })
     .catch(e => {
       setSync('err', 'Error pull: ' + e.message);
