@@ -515,7 +515,7 @@ const LS_QUEUE = 'sc_queue_v1';
 // Modo producción: carga tracks.json real y sincroniza con Google Sheet.
 // Versión del build. Subila cada vez que publiques para confirmar que
 // GitHub Pages ya sirve la última (se muestra arriba a la derecha).
-const APP_VERSION = 'v26-b';
+const APP_VERSION = 'v26-c';
 const DEV_MODE = false;
 const DEV_TRACKS = [
   {id:"davo--track1",u:"https://soundcloud.com/maccabihouse/daft-punk-hbfs-rafael-maccabi-edit",t:"Daft Punk - HBFS (Rafael Maccabi Edit)",a:"Maccabi House",d:"2026-06-15",r:3421,c:187,l:12450,g:"Indie Dance",dur:6.4,dl:"hypeddit",dlu:"https://hypeddit.com/example",cta:"davo",tipo:"REP",src:"Mis seguidos",added:"2026-07-12"},
@@ -1574,7 +1574,10 @@ function updatePlayerUI(){
   document.getElementById('plFullWho').innerHTML = _whoHTML + dl;
   document.getElementById('plFullStats').innerHTML =
     (t.bpm ? '<span class="bpm" title="BPM (medido)">♩ ' + t.bpm + ' BPM</span>' : '') +
-    '<span title="Movimiento: (likes + reposts + comentarios) por día">🔥 ' + fmtMov(movOf(t)) + '/día</span>';
+    '<span title="Movimiento: (likes + reposts + comentarios) por día">🔥 ' + fmtMov(movOf(t)) + '/día</span>' +
+    '<span title="Likes en SoundCloud">♡ ' + fmt(t.l) + '</span>' +
+    '<span title="Reposts">♻ ' + fmt(t.r) + '</span>' +
+    '<span title="Comentarios">💬 ' + fmt(t.c) + '</span>';
 
   const s = getState(t.id);
   document.getElementById('plMarks').innerHTML =
