@@ -341,6 +341,13 @@
     transition:background .2s ease,color .2s ease,border-color .2s ease}
   .card-q.queued{background:var(--ok);border-color:var(--ok);color:var(--on-ok)}
   .card-q:active{background:var(--btn-hover)}
+  /* v26-i: ✕ descartar debajo del ＋ en cada card */
+  .card-side{flex:0 0 auto;display:flex;flex-direction:column;gap:6px}
+  .card-x{width:34px;height:34px;border-radius:8px;background:var(--btn);border:1px solid var(--border);
+    color:var(--dim);font-size:15px;font-weight:700;cursor:pointer;
+    transition:background .2s ease,color .2s ease,border-color .2s ease}
+  .card-x.on{background:var(--no,#e05a5a);border-color:var(--no,#e05a5a);color:#fff}
+  .card-x:active{background:var(--btn-hover)}
   /* Salida al marcar: colapsa altura + fade, los de abajo suben suave */
   .card.leaving{
     animation:none;
@@ -560,7 +567,7 @@ const LS_QUEUE = 'sc_queue_v1';
 // Modo producción: carga tracks.json real y sincroniza con Google Sheet.
 // Versión del build. Subila cada vez que publiques para confirmar que
 // GitHub Pages ya sirve la última (se muestra arriba a la derecha).
-const APP_VERSION = 'v26-h';
+const APP_VERSION = 'v26-i';
 const DEV_MODE = false;
 const DEV_TRACKS = [
   {id:"davo--track1",u:"https://soundcloud.com/maccabihouse/daft-punk-hbfs-rafael-maccabi-edit",t:"Daft Punk - HBFS (Rafael Maccabi Edit)",a:"Maccabi House",d:"2026-06-15",r:3421,c:187,l:12450,g:"Indie Dance",dur:6.4,dl:"hypeddit",dlu:"https://hypeddit.com/example",cta:"davo",tipo:"REP",src:"Mis seguidos",added:"2026-07-12"},
@@ -1312,7 +1319,10 @@ function cardHTML(t){
       <div class="card-main">
         <button class="card-play ${isCurrent ? 'on' : ''}" data-play="${esc(t.u)}" aria-label="Reproducir">${playing ? '⏸' : '▶'}</button>
         <div class="title" data-cue="${esc(t.u)}">${esc(t.t)}</div>
-        <button class="card-q" data-queue="${esc(t.id)}" title="Poner a continuación">＋</button>
+        <div class="card-side">
+          <button class="card-q" data-queue="${esc(t.id)}" title="Poner a continuación">＋</button>
+          <button class="card-x ${s === 'x' ? 'on' : ''}" data-mark="${esc(t.id)}|x" title="${s === 'x' ? 'Quitar descarte' : 'Descartar'}">✕</button>
+        </div>
       </div>
       ${whoHTML}
       <div class="meta">
