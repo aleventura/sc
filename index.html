@@ -567,7 +567,7 @@ const LS_QUEUE = 'sc_queue_v1';
 // Modo producción: carga tracks.json real y sincroniza con Google Sheet.
 // Versión del build. Subila cada vez que publiques para confirmar que
 // GitHub Pages ya sirve la última (se muestra arriba a la derecha).
-const APP_VERSION = 'v26-j';
+const APP_VERSION = 'v26-k';
 const DEV_MODE = false;
 const DEV_TRACKS = [
   {id:"davo--track1",u:"https://soundcloud.com/maccabihouse/daft-punk-hbfs-rafael-maccabi-edit",t:"Daft Punk - HBFS (Rafael Maccabi Edit)",a:"Maccabi House",d:"2026-06-15",r:3421,c:187,l:12450,g:"Indie Dance",dur:6.4,dl:"hypeddit",dlu:"https://hypeddit.com/example",cta:"davo",tipo:"REP",src:"Mis seguidos",added:"2026-07-12"},
@@ -1373,8 +1373,21 @@ function initWidgets(seedUrl, nextUrl){
   });
 }
 
+// v26-k: si el track trae su id numérico de SoundCloud (sid), el widget carga por id
+// (https://api.soundcloud.com/tracks/<sid>), que no cambia aunque la cuenta cambie de nombre.
+// Sin sid usa la URL de siempre. La app sigue identificando el track por su URL (t.u).
+let _sidByUrl = null;
+function widgetUrl(url){
+  if (!_sidByUrl || _sidByUrl._n !== TRACKS.length) {
+    _sidByUrl = new Map(); _sidByUrl._n = TRACKS.length;
+    TRACKS.forEach(t => { if (t.sid) _sidByUrl.set(t.u, t.sid); });
+  }
+  const sid = _sidByUrl.get(url);
+  return sid ? 'https://api.soundcloud.com/tracks/' + sid : url;
+}
+
 function widgetSrc(url){
-  return 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(url) +
+  return 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(widgetUrl(url)) +
     '&auto_play=false&show_artwork=false&show_comments=false&visual=false' +
     '&buying=false&sharing=false&download=false&show_playcount=false' +
     '&show_user=false&hide_related=true&show_teaser=false';
@@ -1425,7 +1438,7 @@ function loadInto(i, url){
   slot.ready = false;
   slot.want = false;
   slot.dur = 0;
-  slot.w.load(url, Object.assign({}, WIDGET_OPTS, {
+  slot.w.load(widgetUrl(url), Object.assign({}, WIDGET_OPTS, {
     callback: () => { bindSlot(i); slot.ready = true;
       slot.w.getDuration(d => { slot.dur = d || 0; });
       firePending(i); }
